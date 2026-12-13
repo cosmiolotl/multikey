@@ -1,9 +1,10 @@
 name: Build
 
+# Builds the pushed branch. Releases (all branches at once) are handled by release.yml.
+
 on:
   push:
     branches: ['**']
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -16,10 +17,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Read Java version
+        id: props
+        run: |
+          echo "java_version=$(sed -n 's/^java_version=//p' gradle.properties)" >> "$GITHUB_OUTPUT"
+          echo "minecraft_version=$(sed -n 's/^minecraft_version=//p' gradle.properties)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: ${{ steps.props.outputs.java_version }}
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -29,7 +36,7 @@ jobs:
       - name: Upload jars
         uses: actions/upload-artifact@v4
         with:
-          name: multikey-${{ github.sha }}
+          name: multikey-${{ steps.props.outputs.minecraft_version }}-${{ github.sha }}
           path: |
             fabric/build/libs/*.jar
             forge/build/libs/*.jar
@@ -37,20 +44,3 @@ jobs:
             !**/*-sources.jar
             !**/*-javadoc.jar
           if-no-files-found: error
-
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          merge-multiple: true
-
-      - name: Create GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.jar --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
