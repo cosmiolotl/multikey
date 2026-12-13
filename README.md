@@ -50,6 +50,39 @@ Add `META-INF/multikey/defaults.json` to your mod jar.
 - MultiKey overrides the controls for the F3 screen to fully represent the proper chord.
 - Uninstalling MultiKey will revert controls back to what is in options.txt, that is, it will likely revert to your previous keybinds before installing multikey.
 
+## Supported versions
+
+`main` targets the newest 1.21 release. Every other version lives on its own `mc/*` branch:
+
+| Branch | Minecraft | Loaders |
+|---|---|---|
+| `mc/26.4` | 26.4 | Fabric, Forge, NeoForge |
+| `mc/26.3` | 26.3 | Fabric, Forge, NeoForge |
+| `mc/26.2` | 26.2 | Fabric, Forge, NeoForge |
+| `mc/26.1.2` | 26.1 – 26.1.2 | Fabric, Forge, NeoForge |
+| `main` | 1.21.11 | Fabric, Forge, NeoForge |
+| `mc/1.21.10` | 1.21.9 – 1.21.10 | Fabric, Forge, NeoForge |
+| `mc/1.21.8` | 1.21.6 – 1.21.8 | Fabric, Forge, NeoForge |
+| `mc/1.21.5` | 1.21.5 | Fabric, Forge, NeoForge |
+| `mc/1.21.4` | 1.21.4 | Fabric, Forge, NeoForge |
+| `mc/1.21.3` | 1.21.2 – 1.21.3 | Fabric, NeoForge, Forge (1.21.3 only) |
+| `mc/1.21.1` | 1.21 – 1.21.1 | Fabric, Forge and NeoForge (1.21.1 only) |
+| `mc/1.20.6` | 1.20.5 – 1.20.6 | Fabric, Forge and NeoForge (1.20.6 only) |
+| `mc/1.20.4` | 1.20.3 – 1.20.4 | Fabric, Forge and NeoForge (1.20.4 only) |
+| `mc/1.20.2` | 1.20.2 | Fabric, Forge |
+| `mc/1.20.1` | 1.20 – 1.20.1 | Fabric, Forge (1.20.1, also loads on NeoForge 1.20.1) |
+
+The Fabric jar also runs on Quilt. Before 1.21.11 the F3 debug combos are not key mappings, so MultiKey does not rebind them there.
+
+## Releasing
+
+Each branch's `gradle.properties` declares the versions it is published for (`release_game_versions`, with optional `release_game_versions_<loader>` / `release_loaders_<loader>` overrides).
+
+1. Once: add a `MODRINTH_TOKEN` repository secret (scopes: create versions, read projects) and a `MODRINTH_PROJECT_ID` repository variable.
+2. Push a tag like `v1.1.0` on `main`. The Release workflow builds `main` and every `mc/*` branch with that version, and publishes all jars to Modrinth and a GitHub release only if every branch builds. Versions already on Modrinth are skipped, so a failed run can be re-run.
+
+Run the Release workflow manually from the Actions tab for a dry run that builds everything and lists what would be uploaded.
+
 Based on [MultiLoader Template](https://github.com/jaredlll08/MultiLoader-Template). 
 
 ## License
