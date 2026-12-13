@@ -7,7 +7,7 @@ clientSideOnly = true
 modId = "${mod_id}"
 version = "${version}"
 displayName = "${mod_name}"
-logoFile = "assets/multikey/icon-keys.png"
+logoFile = "assets/multikey/icon.png"
 authors = "${mod_author}"
 description = '''${description}'''
 

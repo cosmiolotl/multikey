@@ -6,7 +6,7 @@
   "description": "${description}",
   "authors": ["${mod_author}"],
   "license": "${license}",
-  "icon": "assets/multikey/icon-keys.png",
+  "icon": "assets/multikey/icon.png",
   "environment": "client",
   "entrypoints": {
     "client": ["dev.osmii.multikey.fabric.MultiKeyFabric"]
