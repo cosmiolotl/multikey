@@ -1,0 +1,21 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.osmii.multikey.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [],
+  "client": [
+    "GuiMixin",
+    "KeyboardHandlerMixin",
+    "KeyMappingAccessor",
+    "KeyMappingMixin",
+    "MinecraftMixin",
+    "MouseHandlerMixin",
+    "OptionsSubScreenAccessor",
+    "ToggleKeyMappingAccessor"
+  ],
+  "server": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

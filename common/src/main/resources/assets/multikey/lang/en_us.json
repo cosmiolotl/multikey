@@ -1,0 +1,48 @@
+{
+  "key.multikey.next_profile": "Next Keybind Profile",
+
+  "multikey.search": "Search",
+  "multikey.search.hint": "Search…",
+  "multikey.filter": "Show",
+  "multikey.filter.all": "All",
+  "multikey.filter.conflicts": "Conflicts",
+  "multikey.filter.changed": "Changed",
+  "multikey.filter.unbound": "Unbound",
+  "multikey.filter.advanced": "Combos & Chords",
+  "multikey.collapse_all": "Collapse All",
+  "multikey.expand_all": "Expand All",
+
+  "multikey.binding.add.narration": "Add a binding for %s",
+  "multikey.binding.remove.narration": "Remove a binding of %s",
+  "multikey.recording.hint": "Recording - press Esc to finish",
+
+  "multikey.reset_all.title": "Reset all keybinds?",
+  "multikey.reset_all.message": "Every control in the profile \"%s\" goes back to its default binding.",
+
+  "multikey.profile.button": "Profile: %s",
+  "multikey.profile.switched": "Keybind profile: %s",
+  "multikey.profiles.title": "Keybind Profiles",
+  "multikey.profiles.active": " (active)",
+  "multikey.profiles.use": "Use",
+  "multikey.profiles.new": "New",
+  "multikey.profiles.new.title": "Name of the new profile",
+  "multikey.profiles.duplicate": "Duplicate",
+  "multikey.profiles.duplicate.title": "Name for the copy of %s",
+  "multikey.profiles.rename": "Rename",
+  "multikey.profiles.rename.title": "New name for %s",
+  "multikey.profiles.rename.failed": "Could not rename the profile",
+  "multikey.profiles.delete": "Delete",
+  "multikey.profiles.delete.title": "Delete profile?",
+  "multikey.profiles.delete.message": "The profile \"%s\" will be deleted permanently.",
+  "multikey.profiles.delete.failed": "Could not delete the profile",
+  "multikey.profiles.create.failed": "Could not create the profile",
+  "multikey.profiles.import": "Import…",
+  "multikey.profiles.import.failed": "Could not import %s",
+  "multikey.profiles.imported": "Imported profile %s",
+  "multikey.profiles.export": "Export…",
+  "multikey.profiles.export.failed": "Could not export the profile",
+  "multikey.profiles.exported": "Exported %s",
+  "multikey.profiles.folder": "Open Folder",
+
+  "multikey.chord.more": "…and %s more"
+}
