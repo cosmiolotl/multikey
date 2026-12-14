@@ -51,27 +51,6 @@ Add `META-INF/multikey/defaults.json` to your mod jar.
 - Uninstalling MultiKey will revert controls back to what is in options.txt, that is, it will likely revert to your previous keybinds before installing multikey.
 - Before 1.21.11 the F3 debug combos are not key mappings, so MultiKey does not rebind them there.
 
-## Supported versions
-
-| Branch | Fabric / Quilt | Forge | NeoForge |
-|---|---|---|---|
-| `mc/26.4` | 26.4 | 26.4 | 26.4 |
-| `mc/26.3` | 26.3 | 26.3 | 26.3 |
-| `mc/26.2` | 26.2 | 26.2 | 26.2 |
-| `mc/26.1.2` | 26.1 – 26.1.2 | 26.1 – 26.1.2 | 26.1 – 26.1.2 |
-| `main` | 1.21.11 | 1.21.11 | 1.21.11 |
-| `mc/1.21.10` | 1.21.9 – 1.21.10 | 1.21.9 – 1.21.10 | 1.21.9 – 1.21.10 |
-| `mc/1.21.8` | 1.21.6 – 1.21.8 | 1.21.6 – 1.21.8 | 1.21.6 – 1.21.8 |
-| `mc/1.21.5` | 1.21.5 | 1.21.5 | 1.21.5 |
-| `mc/1.21.4` | 1.21.4 | 1.21.4 | 1.21.4 |
-| `mc/1.21.3` | 1.21.2 – 1.21.3 | 1.21.3 | 1.21.2 – 1.21.3 |
-| `mc/1.21.1` | 1.21 – 1.21.1 | 1.21.1 | 1.21.1 |
-| `mc/1.20.6` | 1.20.5 – 1.20.6 | 1.20.6 | 1.20.6 |
-| `mc/1.20.4` | 1.20.3 – 1.20.4 | 1.20.4 | 1.20.4 |
-| `mc/1.20.2` | 1.20.2 | 1.20.2 | – |
-| `mc/1.20.1` | 1.20 – 1.20.1 | 1.20.1 | 1.20.1 (Forge jar) |
-
-
 Based on [MultiLoader Template](https://github.com/jaredlll08/MultiLoader-Template). 
 
 ## License
