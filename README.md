@@ -49,10 +49,9 @@ Add `META-INF/multikey/defaults.json` to your mod jar.
 - MultiKey replaces the Controls screen and is incompatible with mods that do the same, like Amecs. 
 - MultiKey overrides the controls for the F3 screen to fully represent the proper chord.
 - Uninstalling MultiKey will revert controls back to what is in options.txt, that is, it will likely revert to your previous keybinds before installing multikey.
+- Before 1.21.11 the F3 debug combos are not key mappings, so MultiKey does not rebind them there.
 
 ## Supported versions
-
-`main` targets the newest 1.21 release. Every other version lives on its own `mc/*` branch:
 
 | Branch | Fabric / Quilt | Forge | NeoForge |
 |---|---|---|---|
@@ -72,16 +71,6 @@ Add `META-INF/multikey/defaults.json` to your mod jar.
 | `mc/1.20.2` | 1.20.2 | 1.20.2 | – |
 | `mc/1.20.1` | 1.20 – 1.20.1 | 1.20.1 | 1.20.1 (Forge jar) |
 
-Forge and NeoForge are tied to a single Minecraft version per release line, so where a branch covers several versions they are only published for the one they were built and tested against. Forge has no 1.21.2 build at all, and NeoForge 1.20.2 can't be built with current tooling. Before 1.21.11 the F3 debug combos are not key mappings, so MultiKey does not rebind them there.
-
-## Releasing
-
-Each branch's `gradle.properties` declares the versions it is published for (`release_game_versions`, with optional `release_game_versions_<loader>` / `release_loaders_<loader>` overrides).
-
-1. Once: add a `MODRINTH_TOKEN` repository secret (scopes: create versions, read projects) and a `MODRINTH_PROJECT_ID` repository variable.
-2. Push a tag like `v1.1.0` on `main`. The Release workflow builds `main` and every `mc/*` branch with that version, and publishes all jars to Modrinth and a GitHub release only if every branch builds. Versions already on Modrinth are skipped, so a failed run can be re-run.
-
-Run the Release workflow manually from the Actions tab for a dry run that builds everything and lists what would be uploaded.
 
 Based on [MultiLoader Template](https://github.com/jaredlll08/MultiLoader-Template). 
 
