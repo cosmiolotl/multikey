@@ -2,10 +2,7 @@ package dev.osmii.multikey.mixin;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.osmii.multikey.core.BindingManager;
-import dev.osmii.multikey.core.BindingNames;
-import dev.osmii.multikey.core.Conflicts;
 import dev.osmii.multikey.core.InputEngine;
-import dev.osmii.multikey.core.KeyMappingAccess;
 import dev.osmii.multikey.platform.Platform;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.input.KeyEvent;
@@ -18,28 +15,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * Routes vanilla's key dispatch through {@link InputEngine} and answers the query methods from MultiKey's bindings,
- * so code that only knows about vanilla {@link KeyMapping}s keeps working.
- */
 @Mixin(KeyMapping.class)
-public abstract class KeyMappingMixin implements KeyMappingAccess {
-    @Shadow
-    protected InputConstants.Key key;
+public abstract class KeyMappingMixin {
     @Shadow
     private boolean isDown;
-    @Shadow
-    private int clickCount;
-
-    @Override
-    public InputConstants.Key multikey$getVanillaKey() {
-        return this.key;
-    }
-
-    @Override
-    public void multikey$click() {
-        this.clickCount++;
-    }
 
     private KeyMapping multikey$self() {
         return (KeyMapping) (Object) this;
@@ -48,7 +27,7 @@ public abstract class KeyMappingMixin implements KeyMappingAccess {
     @Inject(method = "click", at = @At("HEAD"), cancellable = true)
     private static void multikey$click(InputConstants.Key key, CallbackInfo ci) {
         if (BindingManager.isReady()) {
-            InputEngine.get().onClick(key);
+            InputEngine.onClick(key);
             ci.cancel();
         }
     }
@@ -56,7 +35,7 @@ public abstract class KeyMappingMixin implements KeyMappingAccess {
     @Inject(method = "set", at = @At("HEAD"), cancellable = true)
     private static void multikey$set(InputConstants.Key key, boolean held, CallbackInfo ci) {
         if (BindingManager.isReady()) {
-            InputEngine.get().onSet(key, held);
+            InputEngine.onSet(key, held);
             ci.cancel();
         }
     }
@@ -64,7 +43,7 @@ public abstract class KeyMappingMixin implements KeyMappingAccess {
     @Inject(method = "setAll", at = @At("HEAD"), cancellable = true)
     private static void multikey$setAll(CallbackInfo ci) {
         if (BindingManager.isReady()) {
-            InputEngine.get().onSetAll();
+            InputEngine.onSetAll();
             ci.cancel();
         }
     }
@@ -72,7 +51,7 @@ public abstract class KeyMappingMixin implements KeyMappingAccess {
     @Inject(method = "releaseAll", at = @At("TAIL"))
     private static void multikey$releaseAll(CallbackInfo ci) {
         if (BindingManager.isReady()) {
-            InputEngine.get().onReleaseAll();
+            InputEngine.clearHeldState();
         }
     }
 
@@ -86,21 +65,21 @@ public abstract class KeyMappingMixin implements KeyMappingAccess {
     @Inject(method = "matches", at = @At("HEAD"), cancellable = true)
     private void multikey$matches(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
         if (BindingManager.isReady()) {
-            cir.setReturnValue(InputEngine.get().matches(this.multikey$self(), InputConstants.getKey(event)));
+            cir.setReturnValue(InputEngine.matches(this.multikey$self(), InputConstants.getKey(event)));
         }
     }
 
     @Inject(method = "matchesMouse", at = @At("HEAD"), cancellable = true)
     private void multikey$matchesMouse(MouseButtonEvent event, CallbackInfoReturnable<Boolean> cir) {
         if (BindingManager.isReady()) {
-            cir.setReturnValue(InputEngine.get().matches(this.multikey$self(), InputConstants.Type.MOUSE.getOrCreate(event.button())));
+            cir.setReturnValue(InputEngine.matches(this.multikey$self(), InputConstants.Type.MOUSE.getOrCreate(event.button())));
         }
     }
 
     @Inject(method = "getTranslatedKeyMessage", at = @At("HEAD"), cancellable = true)
     private void multikey$getTranslatedKeyMessage(CallbackInfoReturnable<Component> cir) {
         if (BindingManager.isReady()) {
-            cir.setReturnValue(BindingNames.primary(this.multikey$self()));
+            cir.setReturnValue(BindingManager.primaryName(this.multikey$self()));
         }
     }
 
@@ -121,7 +100,7 @@ public abstract class KeyMappingMixin implements KeyMappingAccess {
     @Inject(method = "same", at = @At("HEAD"), cancellable = true)
     private void multikey$same(KeyMapping other, CallbackInfoReturnable<Boolean> cir) {
         if (BindingManager.isReady()) {
-            cir.setReturnValue(Conflicts.collide(this.multikey$self(), other));
+            cir.setReturnValue(BindingManager.collide(this.multikey$self(), other));
         }
     }
 

@@ -1,5 +1,6 @@
 package dev.osmii.multikey.mixin;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.Map;
 import net.minecraft.client.KeyMapping;
 import org.spongepowered.asm.mixin.Mixin;
@@ -11,4 +12,13 @@ public interface KeyMappingAccessor {
     static Map<String, KeyMapping> multikey$getAll() {
         throw new AssertionError();
     }
+
+    @Accessor("key")
+    InputConstants.Key multikey$getKey();
+
+    @Accessor("clickCount")
+    int multikey$getClickCount();
+
+    @Accessor("clickCount")
+    void multikey$setClickCount(int clickCount);
 }

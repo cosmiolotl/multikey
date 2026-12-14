@@ -1,19 +1,4 @@
 #!/usr/bin/env python3
-"""Release helper for the multi-branch MultiKey build.
-
-Every supported Minecraft version lives on its own branch (main plus mc/*). The release workflow builds each
-branch, then runs:
-
-  release.py collect <checkout> <out_dir>   gather the built loader jars and a manifest describing them
-  release.py publish <dist_dir>             upload every collected jar to Modrinth (skips versions already there)
-
-Per-branch settings are read from that branch's gradle.properties:
-
-  minecraft_version                 version the branch compiles against (used in jar and version names)
-  release_game_versions             comma separated Minecraft versions to publish the jars for
-  release_game_versions_<loader>    optional override for one loader (fabric, forge, neoforge)
-  release_loaders_<loader>          optional override of the Modrinth loaders for one jar (e.g. forge,neoforge)
-"""
 
 import glob
 import json
@@ -24,8 +9,7 @@ import urllib.request
 import uuid
 
 LOADERS = {
-    # subproject: (default Modrinth loaders, required Modrinth dependencies)
-    "fabric": (["fabric", "quilt"], ["P7dR8mSH"]),  # Fabric API
+    "fabric": (["fabric", "quilt"], ["P7dR8mSH"]),
     "forge": (["forge"], []),
     "neoforge": (["neoforge"], []),
 }
@@ -174,7 +158,7 @@ def main():
     elif len(sys.argv) == 3 and sys.argv[1] == "publish":
         publish(sys.argv[2])
     else:
-        sys.exit(__doc__)
+        sys.exit("usage: release.py collect <checkout> <out_dir> | publish <dist_dir>")
 
 
 if __name__ == "__main__":

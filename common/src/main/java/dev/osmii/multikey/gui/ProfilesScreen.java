@@ -1,18 +1,25 @@
 package dev.osmii.multikey.gui;
 
-import dev.osmii.multikey.MultiKey;
+import static dev.osmii.multikey.core.BindingManager.LOG;
+
 import dev.osmii.multikey.core.BindingManager;
 import dev.osmii.multikey.core.ProfileStore;
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.toasts.SystemToast;
+import net.minecraft.client.gui.layouts.FrameLayout;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
 import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.ConfirmScreen;
@@ -23,8 +30,12 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.system.MemoryStack;
+import org.lwjgl.util.tinyfd.TinyFileDialogs;
 
 public class ProfilesScreen extends Screen {
+    private static final AtomicBoolean DIALOG_OPEN = new AtomicBoolean();
+
     private final Screen parent;
     private final HeaderAndFooterLayout layout = new HeaderAndFooterLayout(this, 33, 84);
     private final BindingManager manager = BindingManager.get();
@@ -42,35 +53,37 @@ public class ProfilesScreen extends Screen {
     @Override
     protected void init() {
         this.layout.addTitleHeader(this.title, this.font);
-        this.list = this.layout.addToContents(new ProfileList(this.minecraft));
+        this.list = this.layout.addToContents(new ProfileList());
 
         LinearLayout footer = this.layout.addToFooter(LinearLayout.vertical().spacing(4));
         footer.defaultCellSetting().alignHorizontallyCenter();
-        int rowWidth = Math.min(this.width - 16, 372);
-        int w = (rowWidth - 12) / 4;
+        int w = (Math.min(this.width - 16, 372) - 12) / 4;
         LinearLayout top = footer.addChild(LinearLayout.horizontal().spacing(4));
-        this.useButton = top.addChild(Button.builder(Component.translatable("multikey.profiles.use"), b -> this.useSelected()).width(w).build());
-        top.addChild(Button.builder(Component.translatable("multikey.profiles.new"), b -> this.promptName(
-                Component.translatable("multikey.profiles.new.title"), "", name -> this.create(name, null)))
-            .width(w).build());
-        top.addChild(Button.builder(Component.translatable("multikey.profiles.duplicate"), b -> this.duplicateSelected())
-            .width(w).build());
-        this.renameButton = top.addChild(Button.builder(Component.translatable("multikey.profiles.rename"), b -> this.renameSelected()).width(w).build());
-
         LinearLayout middle = footer.addChild(LinearLayout.horizontal().spacing(4));
-        this.deleteButton = middle.addChild(Button.builder(Component.translatable("multikey.profiles.delete"), b -> this.deleteSelected()).width(w).build());
-        middle.addChild(Button.builder(Component.translatable("multikey.profiles.import"), b -> this.importWithDialog())
-            .width(w).build());
-        this.exportButton = middle.addChild(Button.builder(Component.translatable("multikey.profiles.export"), b -> this.exportSelected())
-            .width(w).build());
-        middle.addChild(Button.builder(Component.translatable("multikey.profiles.folder"), b -> this.openFolder())
-            .width(w).build());
-
         footer.addChild(Button.builder(CommonComponents.GUI_DONE, b -> this.onClose()).width(w * 2 + 4).build());
+        this.useButton = top.addChild(button("use", w, () -> this.use(this.selectedName())));
+        top.addChild(button("new", w, () -> this.promptName(Component.translatable("multikey.profiles.new.title"), "", name -> this.create(name, null))));
+        top.addChild(button("duplicate", w, () -> {
+            String source = this.selectedName() != null ? this.selectedName() : this.manager.getActiveProfile();
+            this.promptName(Component.translatable("multikey.profiles.duplicate.title", source), source + " copy", name -> this.create(name, source));
+        }));
+        this.renameButton = top.addChild(button("rename", w, () -> {
+            String selected = this.selectedName();
+            this.promptName(Component.translatable("multikey.profiles.rename.title", selected), selected,
+                name -> this.run("rename", () -> this.manager.renameProfile(selected, name)));
+        }));
+        this.deleteButton = middle.addChild(button("delete", w, this::deleteSelected));
+        middle.addChild(button("import", w, this::importWithDialog));
+        this.exportButton = middle.addChild(button("export", w, this::exportSelected));
+        middle.addChild(button("folder", w, () -> Util.getPlatform().openPath(this.manager.store.folder("profiles"))));
 
         this.layout.visitWidgets(this::addRenderableWidget);
         this.refresh();
         this.repositionElements();
+    }
+
+    private static Button button(String key, int width, Runnable onPress) {
+        return Button.builder(Component.translatable("multikey.profiles." + key), b -> onPress.run()).width(width).build();
     }
 
     @Override
@@ -97,11 +110,8 @@ public class ProfilesScreen extends Screen {
 
     private void updateButtons() {
         String selected = this.selectedName();
-        boolean hasSelection = selected != null;
-        this.useButton.active = hasSelection && !selected.equals(this.manager.getActiveProfile());
-        this.renameButton.active = hasSelection;
-        this.deleteButton.active = hasSelection;
-        this.exportButton.active = hasSelection;
+        this.useButton.active = selected != null && !selected.equals(this.manager.getActiveProfile());
+        this.renameButton.active = this.deleteButton.active = this.exportButton.active = selected != null;
     }
 
     private @Nullable String selectedName() {
@@ -109,62 +119,68 @@ public class ProfilesScreen extends Screen {
         return entry == null ? null : entry.name;
     }
 
-    private void useSelected() {
-        String name = this.selectedName();
+    private void use(@Nullable String name) {
         if (name != null) {
             this.manager.switchProfile(name);
             this.refresh();
         }
     }
 
-    private void duplicateSelected() {
+    private void deleteSelected() {
         String selected = this.selectedName();
-        String source = selected != null ? selected : this.manager.getActiveProfile();
-        this.promptName(Component.translatable("multikey.profiles.duplicate.title", source), source + " copy",
-            name -> this.create(name, source));
+        this.minecraft.setScreen(new ConfirmScreen(confirmed -> {
+            if (confirmed) {
+                this.run("delete", () -> this.manager.deleteProfile(selected));
+            }
+            this.minecraft.setScreen(this);
+        }, Component.translatable("multikey.profiles.delete.title"), Component.translatable("multikey.profiles.delete.message", selected)));
     }
 
-    private void create(String name, @Nullable String copyFrom) {
-        try {
-            this.manager.createProfile(name, copyFrom);
-        } catch (IOException e) {
-            this.error("multikey.profiles.create.failed", e);
-        }
+    private void importWithDialog() {
+        String title = Component.translatable("multikey.profiles.import").getString();
+        String folder = this.manager.store.folder("exports").toAbsolutePath() + File.separator;
+        fileDialog(stack -> TinyFileDialogs.tinyfd_openFileDialog(title, folder, stack.pointers(stack.UTF8("*.json"), stack.UTF8("*.txt")),
+            "MultiKey profile or options.txt", false), path -> {
+                importFiles(this.minecraft, List.of(path));
+                if (this.minecraft.screen == this) {
+                    this.refresh();
+                }
+            });
     }
 
-    private void renameSelected() {
-        String name = this.selectedName();
-        if (name == null) {
-            return;
-        }
-        this.promptName(Component.translatable("multikey.profiles.rename.title", name), name, newName -> {
-            try {
-                this.manager.renameProfile(name, newName);
-            } catch (IOException e) {
-                this.error("multikey.profiles.rename.failed", e);
+    private void exportSelected() {
+        String selected = this.selectedName();
+        String title = Component.translatable("multikey.profiles.export").getString();
+        String suggested = this.manager.store.folder("exports").resolve(selected + ".json").toAbsolutePath().toString();
+        fileDialog(stack -> TinyFileDialogs.tinyfd_saveFileDialog(title, suggested, stack.pointers(stack.UTF8("*.json")), "MultiKey profile"), path -> {
+            Path target = path.getFileName().toString().contains(".") ? path : path.resolveSibling(path.getFileName() + ".json");
+            if (this.run("export", () -> this.manager.exportProfile(selected, target))) {
+                toast(this.minecraft, Component.translatable("multikey.profiles.exported", selected), Component.literal(target.toString()));
             }
         });
     }
 
-    private void deleteSelected() {
-        String name = this.selectedName();
-        if (name == null) {
-            return;
+    private void create(String name, @Nullable String copyFrom) {
+        this.run("create", () -> this.manager.createProfile(name, copyFrom));
+    }
+
+    private interface IoAction {
+        void run() throws IOException;
+    }
+
+    private boolean run(String operation, IoAction action) {
+        try {
+            action.run();
+            return true;
+        } catch (IOException e) {
+            LOG.error("Profile operation failed", e);
+            toast(this.minecraft, Component.translatable("multikey.profiles." + operation + ".failed"), Component.literal(String.valueOf(e.getMessage())));
+            return false;
         }
-        this.minecraft.setScreen(new ConfirmScreen(confirmed -> {
-            if (confirmed) {
-                try {
-                    this.manager.deleteProfile(name);
-                } catch (IOException e) {
-                    this.error("multikey.profiles.delete.failed", e);
-                }
-            }
-            this.minecraft.setScreen(this);
-        }, Component.translatable("multikey.profiles.delete.title"), Component.translatable("multikey.profiles.delete.message", name)));
     }
 
     private void promptName(Component title, String initial, Consumer<String> action) {
-        this.minecraft.setScreen(new TextPromptScreen(title, initial, ProfileStore.MAX_NAME_LENGTH, name -> {
+        this.minecraft.setScreen(new TextPrompt(title, initial, name -> {
             if (name != null && !name.isBlank()) {
                 action.accept(name);
             }
@@ -172,47 +188,24 @@ public class ProfilesScreen extends Screen {
         }));
     }
 
-    private void importWithDialog() {
-        FileDialogs.open(Component.translatable("multikey.profiles.import").getString(), this.manager.store().exportsFolder(), path -> {
-            if (path != null) {
-                importFiles(this.minecraft, List.of(path));
-                if (this.minecraft.screen == this) {
-                    this.refresh();
-                }
-            }
-        });
-    }
-
-    private void exportSelected() {
-        String name = this.selectedName();
-        if (name == null) {
+    private static void fileDialog(Function<MemoryStack, @Nullable String> dialog, Consumer<Path> callback) {
+        if (!DIALOG_OPEN.compareAndSet(false, true)) {
             return;
         }
-        Path suggested = this.manager.store().exportsFolder().resolve(name + ".json");
-        FileDialogs.save(Component.translatable("multikey.profiles.export").getString(), suggested, path -> {
-            Path target = path;
-            if (target == null) {
-                return;
-            }
-            if (!target.getFileName().toString().contains(".")) {
-                target = target.resolveSibling(target.getFileName() + ".json");
-            }
-            try {
-                this.manager.exportProfile(name, target);
-                toast(this.minecraft, Component.translatable("multikey.profiles.exported", name), Component.literal(target.toString()));
-            } catch (IOException e) {
-                this.error("multikey.profiles.export.failed", e);
+        Minecraft minecraft = Minecraft.getInstance();
+        Thread.ofPlatform().daemon().name("MultiKey file dialog").start(() -> {
+            try (MemoryStack stack = MemoryStack.stackPush()) {
+                String path = dialog.apply(stack);
+                if (path != null && !path.isBlank()) {
+                    Path result = Path.of(path);
+                    minecraft.execute(() -> callback.accept(result));
+                }
+            } catch (Throwable t) {
+                LOG.warn("Native file dialog failed", t);
+            } finally {
+                DIALOG_OPEN.set(false);
             }
         });
-    }
-
-    private void openFolder() {
-        Util.getPlatform().openPath(this.manager.store().profilesFolder());
-    }
-
-    private void error(String key, Exception e) {
-        MultiKey.LOG.error("Profile operation failed", e);
-        toast(this.minecraft, Component.translatable(key), Component.literal(String.valueOf(e.getMessage())));
     }
 
     static void importFiles(Minecraft minecraft, List<Path> files) {
@@ -221,7 +214,7 @@ public class ProfilesScreen extends Screen {
                 String name = BindingManager.get().importProfile(file);
                 toast(minecraft, Component.translatable("multikey.profiles.imported", name), Component.literal(file.getFileName().toString()));
             } catch (IOException | RuntimeException e) {
-                MultiKey.LOG.error("Failed to import {}", file, e);
+                LOG.error("Failed to import {}", file, e);
                 toast(minecraft, Component.translatable("multikey.profiles.import.failed", file.getFileName().toString()),
                     Component.literal(String.valueOf(e.getMessage())));
             }
@@ -233,20 +226,20 @@ public class ProfilesScreen extends Screen {
     }
 
     final class ProfileList extends ObjectSelectionList<ProfileList.Entry> {
-        ProfileList(Minecraft minecraft) {
-            super(minecraft, ProfilesScreen.this.width, ProfilesScreen.this.layout.getContentHeight(),
+        ProfileList() {
+            super(ProfilesScreen.this.minecraft, ProfilesScreen.this.width, ProfilesScreen.this.layout.getContentHeight(),
                 ProfilesScreen.this.layout.getHeaderHeight(), 20);
         }
 
         void reload() {
             String previous = ProfilesScreen.this.selectedName();
-            this.clearEntries();
             String active = ProfilesScreen.this.manager.getActiveProfile();
+            this.clearEntries();
             Entry toSelect = null;
             for (String name : ProfilesScreen.this.manager.getProfiles()) {
                 Entry entry = new Entry(name, name.equals(active));
                 this.addEntry(entry);
-                if (name.equals(previous) || (previous == null && entry.active)) {
+                if (name.equals(previous) || previous == null && entry.active) {
                     toSelect = entry;
                 }
             }
@@ -282,18 +275,17 @@ public class ProfilesScreen extends Screen {
 
             @Override
             public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovering, float partialTick) {
-                var font = ProfilesScreen.this.font;
                 Component label = this.active
                     ? Component.literal(this.name).withStyle(ChatFormatting.GREEN).append(Component.translatable("multikey.profiles.active").withStyle(ChatFormatting.GRAY))
                     : Component.literal(this.name);
-                graphics.drawCenteredString(font, label, this.getContentXMiddle(), this.getContentYMiddle() - font.lineHeight / 2, 0xFFFFFFFF);
+                graphics.drawCenteredString(ProfilesScreen.this.font, label, this.getContentXMiddle(), this.getContentYMiddle() - ProfilesScreen.this.font.lineHeight / 2, 0xFFFFFFFF);
             }
 
             @Override
             public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
                 ProfileList.this.setSelected(this);
                 if (isDoubleClick) {
-                    ProfilesScreen.this.useSelected();
+                    ProfilesScreen.this.use(this.name);
                 }
                 return true;
             }
@@ -302,11 +294,63 @@ public class ProfilesScreen extends Screen {
             public boolean keyPressed(KeyEvent event) {
                 if (event.isSelection()) {
                     ProfileList.this.setSelected(this);
-                    ProfilesScreen.this.useSelected();
+                    ProfilesScreen.this.use(this.name);
                     return true;
                 }
                 return false;
             }
+        }
+    }
+
+    private static final class TextPrompt extends Screen {
+        private final String initial;
+        private final Consumer<@Nullable String> callback;
+        private final LinearLayout layout = LinearLayout.vertical().spacing(8);
+        private EditBox input;
+
+        TextPrompt(Component title, String initial, Consumer<@Nullable String> callback) {
+            super(title);
+            this.initial = initial;
+            this.callback = callback;
+        }
+
+        @Override
+        protected void init() {
+            this.layout.defaultCellSetting().alignHorizontallyCenter();
+            this.layout.addChild(new StringWidget(this.title, this.font));
+            this.input = this.layout.addChild(new EditBox(this.font, 220, 20, this.title));
+            this.input.setMaxLength(ProfileStore.MAX_NAME_LENGTH);
+            this.input.setValue(this.initial);
+            LinearLayout buttons = this.layout.addChild(LinearLayout.horizontal().spacing(8));
+            buttons.addChild(Button.builder(CommonComponents.GUI_DONE, b -> this.callback.accept(this.input.getValue())).width(106).build());
+            buttons.addChild(Button.builder(CommonComponents.GUI_CANCEL, b -> this.onClose()).width(106).build());
+            this.layout.visitWidgets(this::addRenderableWidget);
+            this.repositionElements();
+        }
+
+        @Override
+        protected void repositionElements() {
+            this.layout.arrangeElements();
+            FrameLayout.centerInRectangle(this.layout, this.getRectangle());
+        }
+
+        @Override
+        protected void setInitialFocus() {
+            this.setInitialFocus(this.input);
+        }
+
+        @Override
+        public boolean keyPressed(KeyEvent event) {
+            if (event.isConfirmation()) {
+                this.callback.accept(this.input.getValue());
+                return true;
+            }
+            return super.keyPressed(event);
+        }
+
+        @Override
+        public void onClose() {
+            this.callback.accept(null);
         }
     }
 }

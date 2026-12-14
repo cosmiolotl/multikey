@@ -6,11 +6,10 @@ import dev.osmii.multikey.api.KeyStroke;
 import dev.osmii.multikey.api.Modifier;
 import dev.osmii.multikey.api.MultiKeyApi;
 import dev.osmii.multikey.core.BindingManager;
-import dev.osmii.multikey.core.BindingNames;
-import dev.osmii.multikey.core.DebugCombos;
 import dev.osmii.multikey.core.InputEngine;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -34,32 +33,38 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Replacement for the vanilla Key Binds screen: multiple bindings per control, modifier and chord recording, search,
- * filters, collapsible categories and profiles.
- */
 public class MultiKeyScreen extends OptionsSubScreen {
     static final int CONTENT_WIDTH = 440;
-    /** The binding index that stands for "add a new binding" rather than an existing one. */
     static final int NEW_BINDING = -1;
-    private static final Component TITLE = Component.translatable("controls.keybinds.title");
-    private static final int HEADER_HEIGHT = 82;
 
-    private static BindingFilter lastFilter = BindingFilter.ALL;
+    private static BindingList.Filter lastFilter = BindingList.Filter.ALL;
     private static String lastSearch = "";
 
+    BindingList.Filter filter = lastFilter;
+    EditBox searchBox;
     private BindingList bindingList;
-    private EditBox searchBox;
     private Button collapseButton;
     private Button profileButton;
     private Button resetAllButton;
-    private BindingFilter filter = lastFilter;
     private @Nullable Recording recording;
     private final BindingManager manager = BindingManager.get();
     private final MultiKeyApi.ChangeListener changeListener = mapping -> this.rebuildList();
 
+    private static final class Recording {
+        final KeyMapping mapping;
+        final int index;
+        final List<KeyStroke> strokes = new ArrayList<>();
+        final Set<InputConstants.Key> down = new HashSet<>();
+        InputConstants.@Nullable Key loneModifier;
+
+        Recording(KeyMapping mapping, int index) {
+            this.mapping = mapping;
+            this.index = index;
+        }
+    }
+
     public MultiKeyScreen(Screen lastScreen, Options options) {
-        super(lastScreen, options, TITLE);
+        super(lastScreen, options, Component.translatable("controls.keybinds.title"));
     }
 
     @Override
@@ -70,32 +75,28 @@ public class MultiKeyScreen extends OptionsSubScreen {
 
     @Override
     protected void addTitle() {
-        this.layout.setHeaderHeight(HEADER_HEIGHT);
+        this.layout.setHeaderHeight(82);
         LinearLayout header = this.layout.addToHeader(LinearLayout.vertical().spacing(4));
         header.defaultCellSetting().alignHorizontallyCenter();
         header.addChild(new StringWidget(this.title, this.font), settings -> settings.paddingBottom(2));
 
         int toolbarWidth = Math.min(this.width - 16, CONTENT_WIDTH);
         int halfWidth = (toolbarWidth - 4) / 2;
-        this.searchBox = new EditBox(this.font, toolbarWidth, 20, Component.translatable("multikey.search"));
+        this.searchBox = header.addChild(new EditBox(this.font, toolbarWidth, 20, Component.translatable("multikey.search")));
         this.searchBox.setHint(Component.translatable("multikey.search.hint").withStyle(EditBox.SEARCH_HINT_STYLE));
         this.searchBox.setValue(lastSearch);
         this.searchBox.setResponder(text -> {
             lastSearch = text;
             this.rebuildList();
         });
-        header.addChild(this.searchBox);
         LinearLayout toolbar = header.addChild(LinearLayout.horizontal().spacing(4));
-        toolbar.addChild(CycleButton.builder(BindingFilter::label, this.filter)
-            .withValues(BindingFilter.values())
+        toolbar.addChild(CycleButton.builder(BindingList.Filter::label, this.filter)
+            .withValues(BindingList.Filter.values())
             .create(0, 0, halfWidth, 20, Component.translatable("multikey.filter"), (button, value) -> {
-                this.filter = value;
-                lastFilter = value;
+                this.filter = lastFilter = value;
                 this.rebuildList();
             }));
-        this.collapseButton = toolbar.addChild(Button.builder(Component.empty(), b -> this.bindingList.toggleCollapseAll())
-            .width(halfWidth)
-            .build());
+        this.collapseButton = toolbar.addChild(Button.builder(Component.empty(), b -> this.bindingList.toggleCollapseAll()).width(halfWidth).build());
     }
 
     @Override
@@ -113,13 +114,13 @@ public class MultiKeyScreen extends OptionsSubScreen {
         int footerWidth = Math.min(this.width - 16, CONTENT_WIDTH);
         int profileWidth = footerWidth * 2 / 5;
         int otherWidth = (footerWidth - profileWidth - 16) / 2;
-        this.profileButton = footer.addChild(Button.builder(Component.empty(),
-                b -> this.minecraft.setScreen(new ProfilesScreen(this)))
-            .width(profileWidth)
-            .build());
-        this.resetAllButton = footer.addChild(Button.builder(Component.translatable("controls.resetAll"), b -> this.confirmResetAll())
-            .width(otherWidth)
-            .build());
+        this.profileButton = footer.addChild(Button.builder(Component.empty(), b -> this.minecraft.setScreen(new ProfilesScreen(this))).width(profileWidth).build());
+        this.resetAllButton = footer.addChild(Button.builder(Component.translatable("controls.resetAll"), b -> this.minecraft.setScreen(new ConfirmScreen(confirmed -> {
+            if (confirmed) {
+                this.manager.resetAll();
+            }
+            this.minecraft.setScreen(this);
+        }, Component.translatable("multikey.reset_all.title"), Component.translatable("multikey.reset_all.message", this.manager.getActiveProfile())))).width(otherWidth).build());
         footer.addChild(Button.builder(CommonComponents.GUI_DONE, b -> this.onClose()).width(otherWidth).build());
     }
 
@@ -147,14 +148,6 @@ public class MultiKeyScreen extends OptionsSubScreen {
         super.removed();
     }
 
-    String searchText() {
-        return this.searchBox.getValue();
-    }
-
-    BindingFilter filter() {
-        return this.filter;
-    }
-
     void rebuildList() {
         if (this.bindingList == null) {
             return;
@@ -162,23 +155,7 @@ public class MultiKeyScreen extends OptionsSubScreen {
         this.bindingList.rebuild();
         this.profileButton.setMessage(Component.translatable("multikey.profile.button", this.manager.getActiveProfile()));
         this.collapseButton.setMessage(Component.translatable(this.bindingList.anyCategoryExpanded() ? "multikey.collapse_all" : "multikey.expand_all"));
-        this.resetAllButton.active = false;
-        for (KeyMapping mapping : this.options.keyMappings) {
-            if (!this.manager.isDefault(mapping)) {
-                this.resetAllButton.active = true;
-                break;
-            }
-        }
-    }
-
-    private void confirmResetAll() {
-        this.minecraft.setScreen(new ConfirmScreen(confirmed -> {
-            if (confirmed) {
-                this.manager.resetAll();
-            }
-            this.minecraft.setScreen(this);
-        }, Component.translatable("multikey.reset_all.title"),
-            Component.translatable("multikey.reset_all.message", this.manager.getActiveProfile())));
+        this.resetAllButton.active = Arrays.stream(this.options.keyMappings).anyMatch(mapping -> !this.manager.isDefault(mapping));
     }
 
     void removeBinding(KeyMapping mapping, int index) {
@@ -189,23 +166,9 @@ public class MultiKeyScreen extends OptionsSubScreen {
         }
     }
 
-    private static final class Recording {
-        final KeyMapping mapping;
-        final int index;
-        final List<KeyStroke> strokes = new ArrayList<>();
-        final Set<InputConstants.Key> down = new HashSet<>();
-        /** A modifier key that was pressed with nothing else since; released alone it becomes a stroke. */
-        InputConstants.@Nullable Key loneModifier;
-
-        Recording(KeyMapping mapping, int index) {
-            this.mapping = mapping;
-            this.index = index;
-        }
-    }
-
     private void setRecording(@Nullable Recording recording) {
         this.recording = recording;
-        InputEngine.get().setRecording(recording != null);
+        InputEngine.recording = recording != null;
     }
 
     boolean isRecording(KeyMapping mapping, int index) {
@@ -217,47 +180,32 @@ public class MultiKeyScreen extends OptionsSubScreen {
         this.rebuildList();
     }
 
-    Component recordingPreview() {
-        Recording rec = this.recording;
-        if (rec == null) {
+    MutableComponent recordingPreview() {
+        if (this.recording == null) {
             return Component.empty();
         }
-        MutableComponent preview = BindingNames.prefix(rec.mapping);
-        if (!rec.strokes.isEmpty()) {
-            preview.append(KeySequence.displayName(rec.strokes)).append(" → ");
+        MutableComponent preview = BindingManager.prefix(this.recording.mapping);
+        if (!this.recording.strokes.isEmpty()) {
+            preview.append(KeySequence.displayName(this.recording.strokes)).append(" → ");
         }
-        int held = InputEngine.heldModifierMask();
-        for (Modifier modifier : Modifier.values()) {
-            if ((held & modifier.glfwMask()) != 0) {
-                preview.append(modifier.label()).append("+");
-            }
-        }
+        Modifier.fromMask(InputEngine.heldModifierMask()).forEach(modifier -> preview.append(modifier.label()).append("+"));
         return preview.append("…");
     }
 
     private void addStroke(KeyStroke stroke) {
-        Recording rec = this.recording;
-        if (rec == null) {
-            return;
-        }
-        rec.strokes.add(stroke);
-        if (rec.strokes.size() >= KeySequence.MAX_LENGTH) {
+        this.recording.loneModifier = null;
+        this.recording.strokes.add(stroke);
+        if (this.recording.strokes.size() >= KeySequence.MAX_LENGTH) {
             this.finishRecording();
-        } else {
-            this.bindingList.refreshLabels();
         }
     }
 
     private void finishRecording() {
         Recording rec = this.recording;
-        if (rec == null) {
-            return;
-        }
         this.setRecording(null);
         List<KeySequence> bindings = new ArrayList<>(this.manager.getBindings(rec.mapping));
         boolean replacing = rec.index != NEW_BINDING && rec.index < bindings.size();
         if (rec.strokes.isEmpty()) {
-            // Like vanilla: Esc right away unbinds.
             if (replacing) {
                 bindings.remove(rec.index);
             }
@@ -289,18 +237,13 @@ public class MultiKeyScreen extends OptionsSubScreen {
         InputConstants.Key key = InputConstants.getKey(event);
         if (event.isEscape()) {
             this.finishRecording();
-            return true;
+        } else if (rec.down.add(key) && !BindingManager.isImpliedKey(rec.mapping, key)) {
+            if (Modifier.ofKey(key) != null) {
+                rec.loneModifier = key;
+            } else {
+                this.addStroke(new KeyStroke(key, event.modifiers() | InputEngine.heldModifierMask()));
+            }
         }
-        if (!rec.down.add(key) || DebugCombos.isImpliedKey(rec.mapping, key)) {
-            return true;
-        }
-        if (Modifier.ofKey(key) != null) {
-            rec.loneModifier = key;
-            this.bindingList.refreshLabels();
-            return true;
-        }
-        rec.loneModifier = null;
-        this.addStroke(KeyStroke.ofMask(key, event.modifiers() | InputEngine.heldModifierMask()));
         return true;
     }
 
@@ -313,10 +256,7 @@ public class MultiKeyScreen extends OptionsSubScreen {
         InputConstants.Key key = InputConstants.getKey(event);
         rec.down.remove(key);
         if (key.equals(rec.loneModifier)) {
-            rec.loneModifier = null;
-            this.addStroke(KeyStroke.ofMask(key, InputEngine.heldModifierMask()));
-        } else {
-            this.bindingList.refreshLabels();
+            this.addStroke(new KeyStroke(key, InputEngine.heldModifierMask()));
         }
         return true;
     }
@@ -328,9 +268,8 @@ public class MultiKeyScreen extends OptionsSubScreen {
             return super.mouseClicked(event, isDoubleClick);
         }
         InputConstants.Key button = InputConstants.Type.MOUSE.getOrCreate(event.button());
-        if (!DebugCombos.isImpliedKey(rec.mapping, button)) {
-            rec.loneModifier = null;
-            this.addStroke(KeyStroke.ofMask(button, event.modifiers() | InputEngine.heldModifierMask()));
+        if (!BindingManager.isImpliedKey(rec.mapping, button)) {
+            this.addStroke(new KeyStroke(button, event.modifiers() | InputEngine.heldModifierMask()));
         }
         return true;
     }

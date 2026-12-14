@@ -1,14 +1,5 @@
 name: Release
 
-# Builds every supported Minecraft version (main plus each mc/* branch), then publishes all jars to Modrinth
-# and attaches them to a GitHub release. Nothing is published unless every branch builds.
-#
-# Setup: add a MODRINTH_TOKEN repository secret (scopes: VERSION_CREATE, PROJECT_READ) and a
-# MODRINTH_PROJECT_ID repository variable (the project's id or slug).
-#
-# Release: push a tag like v1.2.0 on main. The tag's version (without the "v") overrides `version` in every
-# branch's gradle.properties. Run manually from the Actions tab for a dry run that only builds and lists uploads.
-
 on:
   push:
     tags: ['v*']
@@ -56,7 +47,6 @@ jobs:
           else
             version="$(sed -n 's/^version=//p' gradle.properties)"
           fi
-          # main is built at the triggering commit, every mc/* branch at its head.
           targets="$(git for-each-ref --format='%(refname:lstrip=3)' 'refs/remotes/origin/mc/*' \
             | jq -R '{name: ., ref: .}' \
             | jq -sc --arg sha "$GITHUB_SHA" '[{name: "main", ref: $sha}] + .')"

@@ -21,9 +21,8 @@ public abstract class MouseHandlerMixin {
 
     @Inject(method = "onButton", at = @At("HEAD"))
     private void multikey$onButton(long window, MouseButtonInfo buttonInfo, int action, CallbackInfo ci) {
-        if (!BindingManager.isReady() || window != this.minecraft.getWindow().handle()) {
-            return;
+        if (BindingManager.isReady() && window == this.minecraft.getWindow().handle()) {
+            InputEngine.onRawInput(InputConstants.Type.MOUSE.getOrCreate(buttonInfo.button()), action, true);
         }
-        InputEngine.get().onRawInput(InputConstants.Type.MOUSE.getOrCreate(buttonInfo.button()), action, true);
     }
 }

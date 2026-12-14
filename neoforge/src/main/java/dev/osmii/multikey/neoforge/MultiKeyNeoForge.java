@@ -1,14 +1,14 @@
 package dev.osmii.multikey.neoforge;
 
-import dev.osmii.multikey.MultiKey;
+import dev.osmii.multikey.core.BindingManager;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 
-@Mod(value = MultiKey.MOD_ID, dist = Dist.CLIENT)
+@Mod(value = "multikey", dist = Dist.CLIENT)
 public final class MultiKeyNeoForge {
     public MultiKeyNeoForge(IEventBus modBus) {
-        modBus.addListener(RegisterKeyMappingsEvent.class, event -> event.register(MultiKey.NEXT_PROFILE));
+        modBus.addListener(RegisterKeyMappingsEvent.class, event -> event.register(BindingManager.NEXT_PROFILE));
     }
 }

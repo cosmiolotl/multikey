@@ -1,7 +1,5 @@
 name: Build
 
-# Builds the pushed branch. Releases (all branches at once) are handled by release.yml.
-
 on:
   push:
     branches: ['**']
@@ -41,6 +39,4 @@ jobs:
             fabric/build/libs/*.jar
             forge/build/libs/*.jar
             neoforge/build/libs/*.jar
-            !**/*-sources.jar
-            !**/*-javadoc.jar
           if-no-files-found: error
